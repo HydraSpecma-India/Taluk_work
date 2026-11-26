@@ -3,13 +3,13 @@
 const crypto = require('crypto');
 const https = require('https');
 
-const DEFAULT_U = 'rpt_panneerselvam';
-const DEFAULT_P = 'Nemili@1970';
+const DEFAULT_U = 'rpt_mahalakshmi';
+const DEFAULT_P = '123@lakshmi';
 const DEFAULT_R = '8';
 
-const FALLBACK_U = 'dlurpet';
-const FALLBACK_P = '16-03-1992';
-const FALLBACK_R = '7';
+const FALLBACK_U = 'rpt_panneerselvam';
+const FALLBACK_P = 'Nemili@1970';
+const FALLBACK_R = '8';
 
 function formatDateToDDMMYYYY(d) {
   if (!d) return '';
@@ -522,6 +522,8 @@ function callTnService(path, inputObj = null, method = 'GET', userId = DEFAULT_U
       defaultReferer = 'https://tamilnilam.tn.gov.in/Revenue/OptApplicationPendingAson.html';
     } else if (normPath.includes('collct_rejectReasonReport_detail')) {
       defaultReferer = 'https://tamilnilam.tn.gov.in/Revenue/Reject_reason_report.html';
+    } else if (normPath.includes('ChecklistServices') || normPath.includes('getAregRegister')) {
+      defaultReferer = 'https://tamilnilam.tn.gov.in/Revenue/Checklist.html';
     }
 
     const headers = {
@@ -1962,6 +1964,137 @@ module.exports = async (req, res) => {
         surveyNo: inputValObj.SurveyNo,
         transType: inputValObj.transType
       });
+    }
+
+    // 9B. A-REGISTER REPORT EXTRACT (ChecklistServices/getAregRegister_dup)
+    if (mode === 'report_extract' || mode === 'areg_extract_report' || mode === 'village_areg') {
+      const distCode = String(params.distCode || '37').padStart(2, '0');
+      const talukCode = String(params.talukCode || '12').padStart(2, '0');
+      const villageCode = String(params.villageCode || '022').padStart(3, '0');
+      const transType = (params.transType || 'N').toUpperCase();
+      const aregtype = params.aregtype || 'AREGYES';
+
+      const inputValObj = {
+        dist: distCode,
+        taluk: talukCode,
+        village: villageCode,
+        aregtype: aregtype,
+        transType: transType
+      };
+
+      try {
+        const data = await callTnService(
+          'ChecklistServices/getAregRegister_dup',
+          inputValObj,
+          'GET',
+          username,
+          password,
+          roleId,
+          { calltype: 'final' },
+          null,
+          60000
+        );
+
+        const landRows = (data && Array.isArray(data.LAND)) ? data.LAND : [];
+
+        // Aggregate by Survey Number
+        const surveyMap = {};
+        landRows.forEach(r => {
+          const s = String(r.surveyno || '').trim();
+          if (!s) return;
+          if (!surveyMap[s]) {
+            surveyMap[s] = {
+              surveyNo: s,
+              subdivCount: 0,
+              subdivisions: [],
+              pattaSet: new Set(),
+              extHect: 0,
+              extAres: 0,
+              totalTax: 0,
+              sampleOldSurvey: r.osurveyno || '',
+              sampleLandType: r.landtype || ''
+            };
+          }
+          const item = surveyMap[s];
+          const sub = String(r.subdivno || '').trim();
+          if (sub) item.subdivisions.push(sub);
+          item.subdivCount++;
+          if (r.pattano) item.pattaSet.add(r.pattano);
+          if (r.ext_hect) item.extHect += parseFloat(r.ext_hect) || 0;
+          if (r.ext_ares) item.extAres += parseFloat(r.ext_ares) || 0;
+          if (r.tot_tax) item.totalTax += parseFloat(r.tot_tax) || 0;
+        });
+
+        // Normalize extent (ares / 100)
+        const surveySummary = Object.values(surveyMap).map(s => {
+          const aresCarry = Math.floor(s.extAres / 100);
+          const finalHect = s.extHect + aresCarry;
+          const finalAres = s.extAres - (aresCarry * 100);
+          return {
+            surveyNo: s.surveyNo,
+            subdivCount: s.subdivCount,
+            subdivisions: s.subdivisions,
+            subdivList: s.subdivisions.join(', '),
+            pattaCount: s.pattaSet.size,
+            extHect: finalHect,
+            extAres: Number(finalAres.toFixed(2)),
+            extentStr: `${finalHect}-${finalAres.toFixed(2)}`,
+            totalTax: Number(s.totalTax.toFixed(2)),
+            oldSurveyNo: s.sampleOldSurvey,
+            landType: s.sampleLandType
+          };
+        }).sort((a, b) => {
+          const numA = parseInt(a.surveyNo, 10);
+          const numB = parseInt(b.surveyNo, 10);
+          if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+          return a.surveyNo.localeCompare(b.surveyNo, undefined, { numeric: true });
+        });
+
+        const vTot = data && data.VillageTot ? data.VillageTot : null;
+        let totalVillExtHect = 0;
+        let totalVillExtAres = 0;
+        let totalVillTax = 0;
+
+        if (vTot) {
+          totalVillExtHect = vTot.totalVillExthect || 0;
+          totalVillExtAres = vTot.totalVillExtares || 0;
+          totalVillTax = vTot.totalVillTot_tax || 0;
+        } else {
+          surveySummary.forEach(s => {
+            totalVillExtHect += s.extHect;
+            totalVillExtAres += s.extAres;
+            totalVillTax += s.totalTax;
+          });
+          const carry = Math.floor(totalVillExtAres / 100);
+          totalVillExtHect += carry;
+          totalVillExtAres = totalVillExtAres - (carry * 100);
+        }
+
+        return res.status(200).json({
+          success: true,
+          districtName: data.DistrictName || 'Ranipet',
+          talukName: data.districtdet?.taluk || 'Nemili',
+          villageName: data.districtdet?.village || villageCode,
+          villageCode: villageCode,
+          transType: transType,
+          transTypeLabel: transType === 'N' ? 'Natham' : 'Rural',
+          totalSurveyNumbers: surveySummary.length,
+          totalSubdivisions: landRows.length,
+          totalExtHect: totalVillExtHect,
+          totalExtAres: Number(totalVillExtAres.toFixed(2)),
+          totalExtentStr: `${totalVillExtHect}-${totalVillExtAres.toFixed(2)}`,
+          totalTax: Number(totalVillTax.toFixed(2)),
+          surveySummary: surveySummary,
+          rows: landRows
+        });
+      } catch (err) {
+        console.error('report_extract error:', err);
+        return res.status(500).json({
+          success: false,
+          error: err.message || 'Failed to extract A-Register report from Tamil Nilam portal',
+          villageCode
+        });
+      }
     }
 
     // 10. DISTRICTS LIST (Cross-district master query with all 38 districts)
