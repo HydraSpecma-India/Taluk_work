@@ -2367,10 +2367,12 @@ window.initAregPdfDropdowns = initAregPdfDropdowns;
 let __repExtractState = {
   transType: 'N', // 'N' = Natham, 'R' = Rural
   distCode: '37',
-  talukCode: '12',
+  talukCode: 'ALL',
   distName: 'Ranipet',
-  talukName: 'Nemili',
+  talukName: 'All Taluks',
+  taluks: [],
   villages: [],
+  selectedTalukCode: 'ALL',
   selectedVillageCode: 'ALL',
   activeView: 'villages', // 'villages' | 'surveys' | 'raw'
   filterText: '',
@@ -2382,6 +2384,7 @@ let __repExtractState = {
   rawLandRows: [],
   
   totals: {
+    taluksCount: 0,
     villagesCount: 0,
     totalSurveyNumbers: 0,
     totalSubdivisions: 0,
@@ -2418,7 +2421,7 @@ function renderReportExtractTab() {
           <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
             <span>👤</span> Login: Tahsildar (rpt_mahalakshmi)
           </span>
-          <span id="repExtBannerLoc" style="font-weight: 600; opacity: 0.95;">District: Ranipet (37) | Taluk: Nemili (12)</span>
+          <span id="repExtBannerLoc" style="font-weight: 600; opacity: 0.95;">District: Ranipet (37) | Taluks: ALL (All Taluks)</span>
           <span style="opacity: 0.9; font-weight: 500;">${printedDate}</span>
         </div>
       </div>
@@ -2432,12 +2435,12 @@ function renderReportExtractTab() {
               <span>📊</span> A-Register Report Extract (Survey &amp; Subdivisions Summary)
             </h3>
             <p style="margin: 0; font-size: 12.5px; color: var(--muted);">
-              கிராம வாரியான புல எண்கள், உட்பிரிவுகளின் எண்ணிக்கை மற்றும் ஒட்டுமொத்த தாலுகா கூட்டுத்தொகை Excel பதிவிறக்கம்
+              அனைத்து வட்டங்கள் மற்றும் கிராம வாரியான புல எண்கள், உட்பிரிவுகளின் எண்ணிக்கை மற்றும் ஒட்டுமொத்த கூட்டுத்தொகை Excel பதிவிறக்கம்
             </p>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="font-size: 11px; background: rgba(5,150,105,0.15); color: #059669; border: 1px solid rgba(5,150,105,0.3); padding: 4px 10px; border-radius: 12px; font-weight: 700;">
-              ✓ Checklist A-Reg Verified
+              ✓ Checklist A-Reg Verified • All Taluks
             </span>
           </div>
         </div>
@@ -2469,10 +2472,16 @@ function renderReportExtractTab() {
           <!-- Taluk (வட்டம்) -->
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
-              வட்டம் <span style="color:#ef4444">*</span> (Taluk)
+              வட்டம் <span style="color:#ef4444">*</span> (Taluk Selection)
             </label>
-            <select id="repExtTaluk" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;">
+            <select id="repExtTaluk" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700;">
+              <option value="ALL" selected>🌟 ALL TALUKS (அனைத்து வட்டங்கள் - மாவட்டம் முழுதும்)</option>
               <option value="12">Nemili (12)</option>
+              <option value="03">Arakkonam (03)</option>
+              <option value="02">Arcot (02)</option>
+              <option value="13">Kalavai (13)</option>
+              <option value="14">Sholinghur (14)</option>
+              <option value="04">Walajah (04)</option>
             </select>
           </div>
 
@@ -2481,8 +2490,8 @@ function renderReportExtractTab() {
             <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
               கிராமம் <span style="color:#ef4444">*</span> (Village Selection)
             </label>
-            <select id="repExtVillage" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700;">
-              <option value="ALL">🌟 ALL VILLAGES (அனைத்து 66 கிராமங்கள் - தாலுகா முழுதும்)</option>
+            <select id="repExtVillage" disabled style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700;">
+              <option value="ALL" selected>🌟 ALL VILLAGES ACROSS ALL TALUKS (அனைத்து வட்டங்களின் கிராமங்கள்)</option>
             </select>
           </div>
 
@@ -2493,9 +2502,9 @@ function renderReportExtractTab() {
           
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             
-            <!-- One-Click Export All Villages to Excel -->
+            <!-- One-Click Export Button -->
             <button type="button" class="primary" id="repExtOneClickAllBtn" style="padding: 11px 22px; font-size: 13.5px; font-weight: 800; border-radius: 8px; background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #fff; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);">
-              <span>📥</span> One-Click Export All Villages to Excel
+              <span>📥</span> One-Click Export All Taluks to Excel
             </button>
 
             <!-- Extract Report -->
@@ -2541,13 +2550,13 @@ function renderReportExtractTab() {
         
         <div style="background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line-2); padding: 16px 18px; box-shadow: var(--shadow);">
           <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
-            🏛️ Villages Processed
+            🏛️ Taluks &amp; Villages
           </div>
           <div id="kpiVillagesCount" style="font-size: 26px; font-weight: 900; color: var(--ink); margin-top: 6px;">
-            0
+            0 Villages
           </div>
-          <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
-            கிராமங்கள் எண்ணிக்கை
+          <div id="kpiTaluksSub" style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">
+            வட்டங்கள் &amp; கிராமங்கள்
           </div>
         </div>
 
@@ -2609,7 +2618,7 @@ function renderReportExtractTab() {
 
           <!-- Quick Search Filter & Count -->
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <input type="text" id="repExtSearchInput" placeholder="🔍 Quick filter by village, survey, or patta..." style="padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 12.5px; min-width: 250px;">
+            <input type="text" id="repExtSearchInput" placeholder="🔍 Quick filter by taluk, village, survey..." style="padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 12.5px; min-width: 250px;">
             <span id="repExtRowCountBadge" style="font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--surface); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line-2);">
               0 rows
             </span>
@@ -2622,8 +2631,8 @@ function renderReportExtractTab() {
           <div style="padding: 48px 20px; text-align: center; color: var(--muted);">
             <div style="font-size: 40px; margin-bottom: 8px;">📊</div>
             <div style="font-size: 15px; font-weight: 700; color: var(--ink);">No Report Data Loaded Yet</div>
-            <p style="font-size: 12.5px; max-width: 480px; margin: 6px auto 16px;">
-              Click <b>"One-Click Export All Villages to Excel"</b> to extract all 66 villages of Nemili taluk at once, or select a village and click <b>"Extract &amp; View Report"</b>.
+            <p style="font-size: 12.5px; max-width: 520px; margin: 6px auto 16px;">
+              Choose <b>"ALL TALUKS"</b> to extract every taluk across the district at once, or select a specific Taluk (Nemili, Arakkonam, Arcot, Kalavai, Sholinghur, Walajah) and click <b>"One-Click Export to Excel"</b>.
             </p>
           </div>
         </div>
@@ -2657,7 +2666,13 @@ async function initReportExtractDropdowns() {
   // Update banner location text
   const updateBanner = () => {
     const dTxt = distSel?.options[distSel.selectedIndex]?.text || 'Ranipet (37)';
-    const tTxt = talukSel?.options[talukSel.selectedIndex]?.text || 'Nemili (12)';
+    const selTalukVal = talukSel?.value || 'ALL';
+    let tTxt = 'ALL (All Taluks)';
+    if (selTalukVal !== 'ALL') {
+      tTxt = talukSel?.options[talukSel.selectedIndex]?.text || selTalukVal;
+    } else if (__repExtractState.taluks && __repExtractState.taluks.length) {
+      tTxt = `ALL (${__repExtractState.taluks.length} Taluks)`;
+    }
     if (bannerLoc) {
       bannerLoc.textContent = `District: ${dTxt} | Taluk: ${tTxt}`;
     }
@@ -2671,65 +2686,156 @@ async function initReportExtractDropdowns() {
     }
   } catch(e) {}
 
-  // Populate Villages for Nemili Taluk
-  const loadNemiliVillages = async () => {
-    if (villageSel) {
-      villageSel.innerHTML = '<option value="ALL">🌟 ALL VILLAGES (அனைத்து 66 கிராமங்கள் - தாலுகா முழுதும்)</option><option disabled>⏳ Loading village list...</option>';
-    }
-    try {
-      const res = await fetch(`/api/areg?mode=villages&distCode=${encodeURIComponent(__repExtractState.distCode)}&talukCode=${encodeURIComponent(__repExtractState.talukCode)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.villages) && data.villages.length > 0) {
-        __repExtractState.villages = data.villages;
-        if (villageSel) {
-          villageSel.innerHTML = '<option value="ALL" selected>🌟 ALL VILLAGES (அனைத்து 66 கிராமங்கள் - தாலுகா முழுதும்)</option>' +
-            data.villages.map(v => `<option value="${v.id}">${esc(v.name)} (${v.id})</option>`).join('');
+  // Helper to load taluks dynamically for district
+  const loadTaluksForDistrict = async (distCode, preferredTaluk = 'ALL') => {
+    if (!talukSel) return;
+    talukSel.innerHTML = '<option value="ALL">⏳ Loading taluks...</option>';
+
+    let taluks = [];
+    if (__aregTaluksCache && __aregTaluksCache[distCode] && __aregTaluksCache[distCode].length) {
+      taluks = __aregTaluksCache[distCode];
+    } else {
+      try {
+        const res = await fetch(`/api/areg?mode=taluks&distCode=${encodeURIComponent(distCode)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.taluks) && data.taluks.length > 0) {
+          taluks = data.taluks;
+          if (!__aregTaluksCache) __aregTaluksCache = {};
+          __aregTaluksCache[distCode] = taluks;
         }
-      }
-    } catch(e) {
-      console.warn('Failed to load villages for Report Extract:', e);
-      if (villageSel) {
-        villageSel.innerHTML = '<option value="ALL" selected>🌟 ALL VILLAGES (அனைத்து 66 கிராமங்கள் - தாலுகா முழுதும்)</option>';
+      } catch (e) {
+        console.warn('Failed to load taluks from API:', e);
       }
     }
+
+    if (!taluks || taluks.length === 0) {
+      taluks = distCode === '37' ? [
+        { id: '12', name: 'Nemili' },
+        { id: '03', name: 'Arakkonam' },
+        { id: '02', name: 'Arcot' },
+        { id: '13', name: 'Kalavai' },
+        { id: '14', name: 'Sholinghur' },
+        { id: '04', name: 'Walajah' }
+      ] : [{ id: '01', name: 'Taluk 1' }];
+    }
+
+    __repExtractState.taluks = taluks;
+
+    let h = `<option value="ALL" ${preferredTaluk === 'ALL' ? 'selected' : ''}>🌟 ALL TALUKS (அனைத்து ${taluks.length} வட்டங்கள் - மாவட்டம் முழுதும்)</option>`;
+    h += taluks.map(t => {
+      const isSel = (preferredTaluk === t.id);
+      return `<option value="${t.id}" ${isSel ? 'selected' : ''}>${esc(t.name)} (${t.id})</option>`;
+    }).join('');
+
+    talukSel.innerHTML = h;
+    talukSel.value = preferredTaluk;
+    __repExtractState.selectedTalukCode = preferredTaluk;
+
+    const tObj = taluks.find(t => t.id === preferredTaluk);
+    __repExtractState.talukName = tObj ? tObj.name : 'All Taluks';
+    __repExtractState.talukCode = preferredTaluk;
+
+    updateBanner();
+    await loadVillagesForCurrentTaluk();
   };
 
-  await loadNemiliVillages();
+  // Helper to load villages for current selected taluk
+  const loadVillagesForCurrentTaluk = async () => {
+    if (!villageSel) return;
+    const selTaluk = talukSel ? talukSel.value : 'ALL';
+    const distCode = distSel ? distSel.value : '37';
+
+    if (selTaluk === 'ALL') {
+      villageSel.innerHTML = '<option value="ALL" selected>🌟 ALL VILLAGES ACROSS ALL TALUKS (அனைத்து வட்டங்களின் கிராமங்கள்)</option>';
+      villageSel.disabled = true;
+      __repExtractState.selectedVillageCode = 'ALL';
+      if (oneClickBtn) {
+        oneClickBtn.innerHTML = '<span>📥</span> One-Click Export All Taluks to Excel';
+      }
+      return;
+    }
+
+    villageSel.disabled = false;
+    villageSel.innerHTML = '<option value="ALL">⏳ Loading village list...</option>';
+
+    const tObj = (__repExtractState.taluks || []).find(t => t.id === selTaluk);
+    const talukName = tObj ? tObj.name : selTaluk;
+    if (oneClickBtn) {
+      oneClickBtn.innerHTML = `<span>📥</span> One-Click Export ${esc(talukName)} to Excel`;
+    }
+
+    const cacheKey = `${distCode}_${selTaluk}`;
+    let villages = [];
+    if (__aregVillagesCache && __aregVillagesCache[cacheKey] && __aregVillagesCache[cacheKey].length) {
+      villages = __aregVillagesCache[cacheKey];
+    } else {
+      try {
+        const res = await fetch(`/api/areg?mode=villages&distCode=${encodeURIComponent(distCode)}&talukCode=${encodeURIComponent(selTaluk)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.villages) && data.villages.length > 0) {
+          villages = data.villages;
+          if (!__aregVillagesCache) __aregVillagesCache = {};
+          __aregVillagesCache[cacheKey] = villages;
+        }
+      } catch (e) {
+        console.warn(`Failed to load villages for ${cacheKey}:`, e);
+      }
+    }
+
+    villages = villages.map(v => ({
+      ...v,
+      talukCode: selTaluk,
+      talukName: talukName
+    }));
+    __repExtractState.villages = villages;
+
+    villageSel.innerHTML = `<option value="ALL" selected>🌟 ALL VILLAGES (அனைத்து ${villages.length} கிராமங்கள் - ${esc(talukName)} தாலுகா)</option>` +
+      villages.map(v => `<option value="${v.id}">${esc(v.name)} (${v.id})</option>`).join('');
+    __repExtractState.selectedVillageCode = 'ALL';
+  };
+
+  // Initial Load: Dist 37 (Ranipet), ALL Taluks
+  await loadTaluksForDistrict('37', 'ALL');
 
   // Listeners
   typeSel?.addEventListener('change', () => {
     __repExtractState.transType = typeSel.value;
   });
 
-  distSel?.addEventListener('change', () => {
+  distSel?.addEventListener('change', async () => {
     __repExtractState.distCode = distSel.value;
-    updateBanner();
+    const dTxt = distSel.options[distSel.selectedIndex]?.text || 'Ranipet';
+    __repExtractState.distName = dTxt.replace(/\s*\(\d+\)$/, '').trim();
+    await loadTaluksForDistrict(distSel.value, 'ALL');
   });
 
-  talukSel?.addEventListener('change', () => {
+  talukSel?.addEventListener('change', async () => {
+    __repExtractState.selectedTalukCode = talukSel.value;
     __repExtractState.talukCode = talukSel.value;
+    const tObj = (__repExtractState.taluks || []).find(t => t.id === talukSel.value);
+    __repExtractState.talukName = tObj ? tObj.name : 'All Taluks';
     updateBanner();
-    loadNemiliVillages();
+    await loadVillagesForCurrentTaluk();
   });
 
   villageSel?.addEventListener('change', () => {
     __repExtractState.selectedVillageCode = villageSel.value;
   });
 
-  // Action Button: One-Click Export All Villages
+  // Action Button: One-Click Export All Taluks / Villages
   oneClickBtn?.addEventListener('click', async () => {
-    if (villageSel) villageSel.value = 'ALL';
-    __repExtractState.selectedVillageCode = 'ALL';
     await executeBatchExtractAllVillages(true); // true = auto-export to excel
   });
 
   // Action Button: Extract & View Report
   fetchBtn?.addEventListener('click', async () => {
-    const selVal = villageSel ? villageSel.value : 'ALL';
-    if (selVal === 'ALL') {
+    const selTaluk = talukSel ? talukSel.value : 'ALL';
+    const selVillage = villageSel ? villageSel.value : 'ALL';
+
+    if (selTaluk === 'ALL' || selVillage === 'ALL') {
       await executeBatchExtractAllVillages(false);
     } else {
-      await executeSingleVillageExtract(selVal);
+      await executeSingleVillageExtract(selVillage);
     }
   });
 
@@ -2748,6 +2854,7 @@ async function initReportExtractDropdowns() {
     __repExtractState.surveyBreakdowns = [];
     __repExtractState.rawLandRows = [];
     __repExtractState.totals = {
+      taluksCount: 0,
       villagesCount: 0,
       totalSurveyNumbers: 0,
       totalSubdivisions: 0,
@@ -2834,13 +2941,20 @@ function updateRepExtractProgress(current, total, msg = '') {
 
 function updateRepExtractKpiCards() {
   const vEl = document.getElementById('kpiVillagesCount');
+  const subTaluksEl = document.getElementById('kpiTaluksSub');
   const sEl = document.getElementById('kpiSurveysCount');
   const subEl = document.getElementById('kpiSubdivsCount');
   const extEl = document.getElementById('kpiExtentTotal');
   const taxEl = document.getElementById('kpiTaxTotal');
 
   const t = __repExtractState.totals;
-  if (vEl) vEl.textContent = (t.villagesCount || 0).toLocaleString('en-IN');
+  if (vEl) {
+    vEl.textContent = `${(t.villagesCount || 0).toLocaleString('en-IN')} Villages`;
+  }
+  if (subTaluksEl) {
+    const tCount = t.taluksCount || 0;
+    subTaluksEl.textContent = `${tCount} Taluk(s) • ${t.villagesCount || 0} கிராமங்கள்`;
+  }
   if (sEl) sEl.textContent = (t.totalSurveyNumbers || 0).toLocaleString('en-IN');
   if (subEl) subEl.textContent = (t.totalSubdivisions || 0).toLocaleString('en-IN');
   if (extEl) extEl.textContent = `${t.totalExtHect || 0} Hect - ${(t.totalExtAres || 0).toFixed(2)} Ares`;
@@ -2853,8 +2967,10 @@ function recalcRepExtractTotals() {
   let totalHect = 0;
   let totalAres = 0;
   let totalTax = 0;
+  const talukSet = new Set();
 
   __repExtractState.villageSummaries.forEach(v => {
+    if (v.talukCode) talukSet.add(v.talukCode);
     totalSurveys += (v.totalSurveyNumbers || 0);
     totalSubdivs += (v.totalSubdivisions || 0);
     totalHect += (v.totalExtHect || 0);
@@ -2867,6 +2983,7 @@ function recalcRepExtractTotals() {
   totalAres = totalAres - (aresCarry * 100);
 
   __repExtractState.totals = {
+    taluksCount: talukSet.size || (totalSurveys > 0 ? 1 : 0),
     villagesCount: __repExtractState.villageSummaries.length,
     totalSurveyNumbers: totalSurveys,
     totalSubdivisions: totalSubdivs,
@@ -2886,15 +3003,17 @@ async function executeSingleVillageExtract(villageCode) {
 
   const vObj = __repExtractState.villages.find(v => v.id === villageCode);
   const vName = vObj ? vObj.name : villageCode;
+  const talukCode = vObj?.talukCode || __repExtractState.talukCode || '12';
+  const talukName = vObj?.talukName || __repExtractState.talukName || 'Nemili';
 
   __repExtractState.isRunning = true;
   __repExtractState.abortController = new AbortController();
 
   showRepExtractProgress(true);
-  updateRepExtractProgress(0, 1, `Fetching data for ${vName} (${villageCode})...`);
+  updateRepExtractProgress(0, 1, `Fetching data for ${talukName} - ${vName} (${villageCode})...`);
 
   try {
-    const url = `/api/areg?mode=report_extract&distCode=${encodeURIComponent(__repExtractState.distCode)}&talukCode=${encodeURIComponent(__repExtractState.talukCode)}&villageCode=${encodeURIComponent(villageCode)}&transType=${encodeURIComponent(__repExtractState.transType)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`;
+    const url = `/api/areg?mode=report_extract&distCode=${encodeURIComponent(__repExtractState.distCode)}&talukCode=${encodeURIComponent(talukCode)}&villageCode=${encodeURIComponent(villageCode)}&transType=${encodeURIComponent(__repExtractState.transType)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`;
     const res = await fetch(url, { signal: __repExtractState.abortController.signal });
     const data = await res.json();
 
@@ -2905,6 +3024,8 @@ async function executeSingleVillageExtract(villageCode) {
     // Set single village data
     __repExtractState.villageSummaries = [{
       sno: 1,
+      talukCode: talukCode,
+      talukName: data.talukName || talukName,
       villageCode: villageCode,
       villageName: data.villageName || vName,
       totalSurveyNumbers: data.totalSurveyNumbers || 0,
@@ -2917,6 +3038,8 @@ async function executeSingleVillageExtract(villageCode) {
 
     __repExtractState.surveyBreakdowns = (data.surveySummary || []).map((s, idx) => ({
       sno: idx + 1,
+      talukCode: talukCode,
+      talukName: data.talukName || talukName,
       villageCode: villageCode,
       villageName: data.villageName || vName,
       surveyNo: s.surveyNo,
@@ -2932,6 +3055,8 @@ async function executeSingleVillageExtract(villageCode) {
 
     __repExtractState.rawLandRows = (data.rows || []).map((r, idx) => ({
       sno: idx + 1,
+      talukCode: talukCode,
+      talukName: data.talukName || talukName,
       villageCode: villageCode,
       villageName: data.villageName || vName,
       surveyNo: r.surveyno,
@@ -2953,7 +3078,7 @@ async function executeSingleVillageExtract(villageCode) {
     const exportBtn = document.getElementById('repExtExportCurrentBtn');
     if (exportBtn) exportBtn.disabled = false;
 
-    toast('Extract Complete', `${vName}: ${data.totalSurveyNumbers} survey numbers, ${data.totalSubdivisions} subdivisions.`, 'success');
+    toast('Extract Complete', `${talukName} - ${vName}: ${data.totalSurveyNumbers} survey numbers, ${data.totalSubdivisions} subdivisions.`, 'success');
   } catch (err) {
     if (err.name !== 'AbortError') {
       toast('Error', err.message || 'Failed to extract village report', 'err');
@@ -2964,27 +3089,89 @@ async function executeSingleVillageExtract(villageCode) {
   }
 }
 
-// Batch Extraction: All 66 Villages with Concurrency
+// Batch Extraction: All Taluks or Selected Taluk with Concurrency
 async function executeBatchExtractAllVillages(autoExportExcel = false) {
   if (__repExtractState.isRunning) {
     toast('In Progress', 'Extraction is already running...', 'info');
     return;
   }
 
-  const villages = __repExtractState.villages;
-  if (!villages || villages.length === 0) {
-    toast('No Villages', 'Village list is empty. Please wait for villages to load.', 'warn');
-    return;
-  }
-
   __repExtractState.isRunning = true;
   __repExtractState.abortController = new AbortController();
+
+  showRepExtractProgress(true);
+  updateRepExtractProgress(0, 1, 'Preparing village queue...');
+
+  const distCode = __repExtractState.distCode || '37';
+  const selTaluk = __repExtractState.selectedTalukCode || 'ALL';
+
+  let queue = [];
+
+  // If ALL TALUKS: gather villages from all taluks in district
+  if (selTaluk === 'ALL') {
+    const taluksList = __repExtractState.taluks && __repExtractState.taluks.length ? __repExtractState.taluks : [
+      { id: '12', name: 'Nemili' },
+      { id: '03', name: 'Arakkonam' },
+      { id: '02', name: 'Arcot' },
+      { id: '13', name: 'Kalavai' },
+      { id: '14', name: 'Sholinghur' },
+      { id: '04', name: 'Walajah' }
+    ];
+
+    for (let i = 0; i < taluksList.length; i++) {
+      if (__repExtractState.abortController?.signal?.aborted) break;
+      const t = taluksList[i];
+      updateRepExtractProgress(0, taluksList.length, `Loading villages for Taluk: ${t.name} (${i + 1}/${taluksList.length})...`);
+      
+      const cacheKey = `${distCode}_${t.id}`;
+      let vList = [];
+      if (__aregVillagesCache && __aregVillagesCache[cacheKey] && __aregVillagesCache[cacheKey].length) {
+        vList = __aregVillagesCache[cacheKey];
+      } else {
+        try {
+          const res = await fetch(`/api/areg?mode=villages&distCode=${encodeURIComponent(distCode)}&talukCode=${encodeURIComponent(t.id)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`, { signal: __repExtractState.abortController?.signal });
+          const d = await res.json();
+          if (d.success && Array.isArray(d.villages)) {
+            vList = d.villages;
+            if (!__aregVillagesCache) __aregVillagesCache = {};
+            __aregVillagesCache[cacheKey] = vList;
+          }
+        } catch (e) {
+          console.warn(`Error loading villages for taluk ${t.name}:`, e);
+        }
+      }
+
+      vList.forEach(v => {
+        queue.push({
+          id: v.id,
+          name: v.name,
+          talukCode: t.id,
+          talukName: t.name
+        });
+      });
+    }
+  } else {
+    // Single Taluk selected
+    queue = (__repExtractState.villages || []).map(v => ({
+      ...v,
+      talukCode: v.talukCode || selTaluk,
+      talukName: v.talukName || __repExtractState.talukName
+    }));
+  }
+
+  if (!queue || queue.length === 0) {
+    __repExtractState.isRunning = false;
+    showRepExtractProgress(false);
+    toast('No Villages', 'Could not load villages to extract. Please check connection.', 'warn');
+    return;
+  }
 
   // Reset collections
   __repExtractState.villageSummaries = [];
   __repExtractState.surveyBreakdowns = [];
   __repExtractState.rawLandRows = [];
   __repExtractState.totals = {
+    taluksCount: 0,
     villagesCount: 0,
     totalSurveyNumbers: 0,
     totalSubdivisions: 0,
@@ -2994,8 +3181,7 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
     totalTax: 0
   };
 
-  showRepExtractProgress(true);
-  updateRepExtractProgress(0, villages.length, `Starting concurrent extraction for ${villages.length} villages...`);
+  updateRepExtractProgress(0, queue.length, `Starting concurrent extraction for ${queue.length} villages...`);
   updateRepExtractKpiCards();
   renderReportExtractTable();
 
@@ -3004,15 +3190,15 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
   let completedCount = 0;
 
   async function worker() {
-    while (currentIndex < villages.length) {
+    while (currentIndex < queue.length) {
       if (__repExtractState.abortController?.signal?.aborted) break;
       const index = currentIndex++;
-      const v = villages[index];
+      const v = queue[index];
 
-      updateRepExtractProgress(completedCount, villages.length, `Processing ${v.name} (${v.id})... [${index + 1}/${villages.length}]`);
+      updateRepExtractProgress(completedCount, queue.length, `Processing ${v.talukName} - ${v.name} (${v.id})... [${index + 1}/${queue.length}]`);
 
       try {
-        const url = `/api/areg?mode=report_extract&distCode=${encodeURIComponent(__repExtractState.distCode)}&talukCode=${encodeURIComponent(__repExtractState.talukCode)}&villageCode=${encodeURIComponent(v.id)}&transType=${encodeURIComponent(__repExtractState.transType)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`;
+        const url = `/api/areg?mode=report_extract&distCode=${encodeURIComponent(distCode)}&talukCode=${encodeURIComponent(v.talukCode)}&villageCode=${encodeURIComponent(v.id)}&transType=${encodeURIComponent(__repExtractState.transType)}&username=rpt_mahalakshmi&password=123%40lakshmi&roleId=8`;
         const res = await fetch(url, { signal: __repExtractState.abortController?.signal });
         const data = await res.json();
 
@@ -3020,6 +3206,8 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
           // 1. Village Summary
           __repExtractState.villageSummaries.push({
             sno: __repExtractState.villageSummaries.length + 1,
+            talukCode: v.talukCode,
+            talukName: data.talukName || v.talukName,
             villageCode: v.id,
             villageName: data.villageName || v.name,
             totalSurveyNumbers: data.totalSurveyNumbers || 0,
@@ -3035,6 +3223,8 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
             data.surveySummary.forEach(s => {
               __repExtractState.surveyBreakdowns.push({
                 sno: __repExtractState.surveyBreakdowns.length + 1,
+                talukCode: v.talukCode,
+                talukName: data.talukName || v.talukName,
                 villageCode: v.id,
                 villageName: data.villageName || v.name,
                 surveyNo: s.surveyNo,
@@ -3055,6 +3245,8 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
             data.rows.forEach(r => {
               __repExtractState.rawLandRows.push({
                 sno: __repExtractState.rawLandRows.length + 1,
+                talukCode: v.talukCode,
+                talukName: data.talukName || v.talukName,
                 villageCode: v.id,
                 villageName: data.villageName || v.name,
                 surveyNo: r.surveyno,
@@ -3074,17 +3266,17 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
-          console.error(`Error extracting village ${v.name}:`, err);
+          console.error(`Error extracting village ${v.talukName} - ${v.name}:`, err);
         }
       } finally {
         completedCount++;
         updateRepExtractProgress(
           completedCount,
-          villages.length,
-          `Completed ${completedCount}/${villages.length} villages... (Surveys: ${__repExtractState.totals.totalSurveyNumbers.toLocaleString('en-IN')}, Subdivs: ${__repExtractState.totals.totalSubdivisions.toLocaleString('en-IN')})`
+          queue.length,
+          `Completed ${completedCount}/${queue.length} villages... (Surveys: ${__repExtractState.totals.totalSurveyNumbers.toLocaleString('en-IN')}, Subdivs: ${__repExtractState.totals.totalSubdivisions.toLocaleString('en-IN')})`
         );
         updateRepExtractKpiCards();
-        if (completedCount % 4 === 0 || completedCount === villages.length) {
+        if (completedCount % 5 === 0 || completedCount === queue.length) {
           renderReportExtractTable();
         }
       }
@@ -3105,9 +3297,10 @@ async function executeBatchExtractAllVillages(autoExportExcel = false) {
   const exportBtn = document.getElementById('repExtExportCurrentBtn');
   if (exportBtn) exportBtn.disabled = false;
 
+  const tCount = __repExtractState.totals.taluksCount;
   toast(
     'Batch Completed',
-    `Extracted ${__repExtractState.villageSummaries.length} villages: ${__repExtractState.totals.totalSurveyNumbers.toLocaleString('en-IN')} survey numbers and ${__repExtractState.totals.totalSubdivisions.toLocaleString('en-IN')} subdivisions.`,
+    `Extracted ${__repExtractState.villageSummaries.length} villages across ${tCount} taluk(s): ${__repExtractState.totals.totalSurveyNumbers.toLocaleString('en-IN')} survey numbers and ${__repExtractState.totals.totalSubdivisions.toLocaleString('en-IN')} subdivisions.`,
     'success'
   );
 
@@ -3130,8 +3323,9 @@ function renderReportExtractTable() {
     let list = __repExtractState.villageSummaries;
     if (filter) {
       list = list.filter(v =>
-        v.villageName.toLowerCase().includes(filter) ||
-        v.villageCode.toLowerCase().includes(filter)
+        (v.talukName && v.talukName.toLowerCase().includes(filter)) ||
+        (v.villageName && v.villageName.toLowerCase().includes(filter)) ||
+        (v.villageCode && v.villageCode.toLowerCase().includes(filter))
       );
     }
 
@@ -3142,7 +3336,7 @@ function renderReportExtractTable() {
         <div style="padding: 40px 20px; text-align: center; color: var(--muted);">
           <div style="font-size: 32px; margin-bottom: 6px;">📋</div>
           <div style="font-size: 14px; font-weight: 700; color: var(--ink);">No Village Records Found</div>
-          <p style="font-size: 12px; margin-top: 4px;">Click "One-Click Export All Villages" or "Extract Report" above.</p>
+          <p style="font-size: 12px; margin-top: 4px;">Click "One-Click Export to Excel" or "Extract Report" above.</p>
         </div>
       `;
       return;
@@ -3152,14 +3346,15 @@ function renderReportExtractTable() {
       <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
         <thead>
           <tr style="background: var(--surface-2); border-bottom: 2px solid var(--line-2); color: var(--ink);">
-            <th style="padding: 12px 14px; width: 60px; text-align: center;">#</th>
-            <th style="padding: 12px 14px; width: 110px;">கிராம எண்</th>
+            <th style="padding: 12px 14px; width: 50px; text-align: center;">#</th>
+            <th style="padding: 12px 14px; width: 140px;">வட்டம் (Taluk)</th>
+            <th style="padding: 12px 14px; width: 100px;">கிராம எண்</th>
             <th style="padding: 12px 14px;">கிராமத்தின் பெயர் (Village)</th>
-            <th style="padding: 12px 14px; text-align: right; width: 170px;">மொத்த புல எண்கள்</th>
-            <th style="padding: 12px 14px; text-align: right; width: 170px;">மொத்த உட்பிரிவுகள்</th>
-            <th style="padding: 12px 14px; text-align: right; width: 160px;">பரப்பு (ஹெக் - ஏர்)</th>
-            <th style="padding: 12px 14px; text-align: right; width: 130px;">தீர்வை (ரூ)</th>
-            <th style="padding: 12px 14px; text-align: center; width: 130px;">நடவடிக்கை</th>
+            <th style="padding: 12px 14px; text-align: right; width: 150px;">மொத்த புல எண்கள்</th>
+            <th style="padding: 12px 14px; text-align: right; width: 150px;">மொத்த உட்பிரிவுகள்</th>
+            <th style="padding: 12px 14px; text-align: right; width: 140px;">பரப்பு (ஹெக் - ஏர்)</th>
+            <th style="padding: 12px 14px; text-align: right; width: 120px;">தீர்வை (ரூ)</th>
+            <th style="padding: 12px 14px; text-align: center; width: 120px;">நடவடிக்கை</th>
           </tr>
         </thead>
         <tbody>
@@ -3169,8 +3364,11 @@ function renderReportExtractTable() {
       h += `
         <tr style="border-bottom: 1px solid var(--line-2); background: ${idx % 2 === 1 ? 'rgba(0,0,0,0.02)' : 'transparent'};">
           <td style="padding: 10px 14px; text-align: center; font-weight: 600; color: var(--muted);">${idx + 1}</td>
-          <td style="padding: 10px 14px; font-weight: 700; color: var(--ink);">${esc(v.villageCode)}</td>
           <td style="padding: 10px 14px; font-weight: 700; color: #4338ca;">
+            ${esc(v.talukName || '')} <small style="opacity:0.75">(${esc(v.talukCode || '')})</small>
+          </td>
+          <td style="padding: 10px 14px; font-weight: 700; color: var(--ink);">${esc(v.villageCode)}</td>
+          <td style="padding: 10px 14px; font-weight: 700; color: #1e1b4b;">
             ${esc(v.villageName)}
           </td>
           <td style="padding: 10px 14px; text-align: right; font-weight: 800; color: #4f46e5;">
@@ -3196,12 +3394,13 @@ function renderReportExtractTable() {
 
     // Grand Total Row
     const t = __repExtractState.totals;
+    const talukLabel = t.taluksCount > 1 ? `${t.taluksCount} வட்டங்கள், ` : '';
     h += `
         </tbody>
         <tfoot>
           <tr style="background: #fef3c7; color: #92400e; border-top: 2px solid #f59e0b; font-weight: 900; font-size: 13.5px;">
-            <td colspan="3" style="padding: 14px 16px; text-align: center; letter-spacing: 0.5px;">
-              ⭐ ஒட்டுமொத்த தாலுகா கூட்டுத்தொகை (GRAND TOTAL - ${t.villagesCount} கிராமங்கள்)
+            <td colspan="4" style="padding: 14px 16px; text-align: center; letter-spacing: 0.5px;">
+              ⭐ ஒட்டுமொத்த கூட்டுத்தொகை (GRAND TOTAL - ${talukLabel}${t.villagesCount} கிராமங்கள்)
             </td>
             <td style="padding: 14px 16px; text-align: right; font-size: 15px; color: #4338ca;">
               ${t.totalSurveyNumbers.toLocaleString('en-IN')}
@@ -3229,10 +3428,11 @@ function renderReportExtractTable() {
     let list = __repExtractState.surveyBreakdowns;
     if (filter) {
       list = list.filter(s =>
-        s.villageName.toLowerCase().includes(filter) ||
-        s.villageCode.toLowerCase().includes(filter) ||
-        s.surveyNo.toLowerCase().includes(filter) ||
-        s.subdivList.toLowerCase().includes(filter)
+        (s.talukName && s.talukName.toLowerCase().includes(filter)) ||
+        (s.villageName && s.villageName.toLowerCase().includes(filter)) ||
+        (s.villageCode && s.villageCode.toLowerCase().includes(filter)) ||
+        (s.surveyNo && s.surveyNo.toLowerCase().includes(filter)) ||
+        (s.subdivList && s.subdivList.toLowerCase().includes(filter))
       );
     }
 
@@ -3253,14 +3453,15 @@ function renderReportExtractTable() {
       <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px;">
         <thead>
           <tr style="background: var(--surface-2); border-bottom: 2px solid var(--line-2); color: var(--ink);">
-            <th style="padding: 10px 12px; width: 50px; text-align: center;">#</th>
-            <th style="padding: 10px 12px; width: 140px;">கிராமம்</th>
-            <th style="padding: 10px 12px; width: 110px; text-align: center;">புல எண்</th>
-            <th style="padding: 10px 12px; width: 160px; text-align: right;">உட்பிரிவுகளின் எண்ணிக்கை</th>
+            <th style="padding: 10px 12px; width: 45px; text-align: center;">#</th>
+            <th style="padding: 10px 12px; width: 120px;">வட்டம்</th>
+            <th style="padding: 10px 12px; width: 130px;">கிராமம்</th>
+            <th style="padding: 10px 12px; width: 100px; text-align: center;">புல எண்</th>
+            <th style="padding: 10px 12px; width: 150px; text-align: right;">உட்பிரிவுகளின் எண்ணிக்கை</th>
             <th style="padding: 10px 12px;">உட்பிரிவுகள் பட்டியல் (Subdivisions)</th>
-            <th style="padding: 10px 12px; width: 90px; text-align: right;">பட்டாக்கள்</th>
-            <th style="padding: 10px 12px; width: 120px; text-align: right;">பரப்பு (ஹெக்-ஏர்)</th>
-            <th style="padding: 10px 12px; width: 140px;">நில வகை</th>
+            <th style="padding: 10px 12px; width: 80px; text-align: right;">பட்டாக்கள்</th>
+            <th style="padding: 10px 12px; width: 110px; text-align: right;">பரப்பு (ஹெக்-ஏர்)</th>
+            <th style="padding: 10px 12px; width: 130px;">நில வகை</th>
           </tr>
         </thead>
         <tbody>
@@ -3270,6 +3471,7 @@ function renderReportExtractTable() {
       h += `
         <tr style="border-bottom: 1px solid var(--line-2); background: ${idx % 2 === 1 ? 'rgba(0,0,0,0.02)' : 'transparent'};">
           <td style="padding: 8px 12px; text-align: center; font-weight: 600; color: var(--muted);">${idx + 1}</td>
+          <td style="padding: 8px 12px; font-weight: 700; color: #4338ca;">${esc(s.talukName || '')}</td>
           <td style="padding: 8px 12px; font-weight: 600;">${esc(s.villageName)} <small style="opacity:0.7">(${esc(s.villageCode)})</small></td>
           <td style="padding: 8px 12px; text-align: center; font-weight: 800; color: #4338ca; font-size: 13.5px;">
             ${esc(s.surveyNo)}
@@ -3302,7 +3504,8 @@ function renderReportExtractTable() {
     let list = __repExtractState.rawLandRows;
     if (filter) {
       list = list.filter(r =>
-        r.villageName.toLowerCase().includes(filter) ||
+        (r.talukName && r.talukName.toLowerCase().includes(filter)) ||
+        (r.villageName && r.villageName.toLowerCase().includes(filter)) ||
         String(r.surveyNo).toLowerCase().includes(filter) ||
         String(r.subdivNo).toLowerCase().includes(filter) ||
         String(r.pattaNo).toLowerCase().includes(filter) ||
@@ -3327,16 +3530,17 @@ function renderReportExtractTable() {
       <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
         <thead>
           <tr style="background: var(--surface-2); border-bottom: 2px solid var(--line-2); color: var(--ink);">
-            <th style="padding: 8px 10px; width: 45px; text-align: center;">#</th>
-            <th style="padding: 8px 10px; width: 130px;">கிராமம்</th>
-            <th style="padding: 8px 10px; width: 80px; text-align: center;">புல எண்</th>
-            <th style="padding: 8px 10px; width: 80px; text-align: center;">உட்பிரிவு</th>
-            <th style="padding: 8px 10px; width: 100px;">பழைய எண்</th>
-            <th style="padding: 8px 10px; width: 80px; text-align: center;">பட்டா எண்</th>
+            <th style="padding: 8px 10px; width: 40px; text-align: center;">#</th>
+            <th style="padding: 8px 10px; width: 110px;">வட்டம்</th>
+            <th style="padding: 8px 10px; width: 120px;">கிராமம்</th>
+            <th style="padding: 8px 10px; width: 75px; text-align: center;">புல எண்</th>
+            <th style="padding: 8px 10px; width: 75px; text-align: center;">உட்பிரிவு</th>
+            <th style="padding: 8px 10px; width: 90px;">பழைய எண்</th>
+            <th style="padding: 8px 10px; width: 75px; text-align: center;">பட்டா எண்</th>
             <th style="padding: 8px 10px;">பட்டாதாரர் பெயர் (Owner)</th>
-            <th style="padding: 8px 10px; width: 120px;">நில வகை</th>
-            <th style="padding: 8px 10px; width: 90px; text-align: right;">ஹெக்-ஏர்</th>
-            <th style="padding: 8px 10px; width: 70px; text-align: right;">தீர்வை</th>
+            <th style="padding: 8px 10px; width: 110px;">நில வகை</th>
+            <th style="padding: 8px 10px; width: 85px; text-align: right;">ஹெக்-ஏர்</th>
+            <th style="padding: 8px 10px; width: 65px; text-align: right;">தீர்வை</th>
           </tr>
         </thead>
         <tbody>
@@ -3346,6 +3550,7 @@ function renderReportExtractTable() {
       h += `
         <tr style="border-bottom: 1px solid var(--line-2); background: ${idx % 2 === 1 ? 'rgba(0,0,0,0.02)' : 'transparent'};">
           <td style="padding: 6px 10px; text-align: center; color: var(--muted);">${idx + 1}</td>
+          <td style="padding: 6px 10px; font-weight: 700; color: #4338ca;">${esc(r.talukName || '')}</td>
           <td style="padding: 6px 10px; font-weight: 600;">${esc(r.villageName)}</td>
           <td style="padding: 6px 10px; text-align: center; font-weight: 700; color: #4338ca;">${esc(r.surveyNo)}</td>
           <td style="padding: 6px 10px; text-align: center; font-weight: 700;">${esc(r.subdivNo)}</td>
@@ -3397,11 +3602,14 @@ async function exportReportExtractToExcel() {
     return;
   }
 
-  const talukName = __repExtractState.talukName || 'Nemili';
-  const distName = __repExtractState.distName || 'Ranipet';
+  const isAllTaluks = (__repExtractState.selectedTalukCode === 'ALL');
+  const talukName = isAllTaluks ? 'All_Taluks' : (__repExtractState.talukName || 'Nemili').replace(/\s+/g, '_');
+  const distName = (__repExtractState.distName || 'Ranipet').replace(/\s+/g, '_');
   const typeLabel = __repExtractState.transType === 'N' ? 'Natham' : 'Rural';
   const dateStr = new Date().toISOString().slice(0, 10);
-  const filename = `${talukName}_Taluk_VillageWise_Survey_Subdivision_Summary_${typeLabel}_${dateStr}.xlsx`;
+  const filename = isAllTaluks 
+    ? `${distName}_District_All_Taluks_VillageWise_Survey_Subdivision_Summary_${typeLabel}_${dateStr}.xlsx`
+    : `${talukName}_Taluk_VillageWise_Survey_Subdivision_Summary_${typeLabel}_${dateStr}.xlsx`;
 
   // Try ExcelJS first for beautiful official government styling
   if (typeof ExcelJS !== 'undefined') {
@@ -3414,22 +3622,23 @@ async function exportReportExtractToExcel() {
       const ws1 = wb.addWorksheet('Village Summary');
       
       // Title Header Blocks
-      ws1.mergeCells('A1:G1');
+      ws1.mergeCells('A1:H1');
       ws1.getCell('A1').value = 'தமிழ்நாடு அரசு - வருவாய் மற்றும் பேரிடர் மேலாண்மைத் துறை (TAMIL NILAM)';
       ws1.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
       ws1.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } };
       ws1.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
       ws1.getRow(1).height = 30;
 
-      ws1.mergeCells('A2:G2');
+      ws1.mergeCells('A2:H2');
       ws1.getCell('A2').value = `A-Register Extract - Village-Wise Survey & Subdivisions Summary (${typeLabel.toUpperCase()})`;
       ws1.getCell('A2').font = { size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
       ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF312E81' } };
       ws1.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
       ws1.getRow(2).height = 24;
 
-      ws1.mergeCells('A3:G3');
-      ws1.getCell('A3').value = `மாவட்டம்: ${distName} (37) | வட்டம்: ${talukName} (12) | வகை: ${typeLabel} | User: Tahsildar (rpt_mahalakshmi) | தேதி: ${new Date().toLocaleDateString('en-GB')}`;
+      ws1.mergeCells('A3:H3');
+      const talukDisplay = isAllTaluks ? 'அனைத்து வட்டங்கள் (All Taluks)' : talukName;
+      ws1.getCell('A3').value = `மாவட்டம்: ${distName} | வட்டம்: ${talukDisplay} | வகை: ${typeLabel} | User: Tahsildar (rpt_mahalakshmi) | தேதி: ${new Date().toLocaleDateString('en-GB')}`;
       ws1.getCell('A3').font = { size: 10, italic: true, color: { argb: 'FF475569' } };
       ws1.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
       ws1.getRow(3).height = 20;
@@ -3437,6 +3646,7 @@ async function exportReportExtractToExcel() {
       // Column Headers
       ws1.getRow(5).values = [
         'வ.எண் (S.No)',
+        'வட்டம் (Taluk)',
         'கிராம எண் (Village Code)',
         'கிராமத்தின் பெயர் (Village Name)',
         'மொத்த புல எண்கள் (Total Surveys)',
@@ -3450,7 +3660,8 @@ async function exportReportExtractToExcel() {
       ws1.getRow(5).height = 26;
 
       ws1.columns = [
-        { key: 'sno', width: 10 },
+        { key: 'sno', width: 8 },
+        { key: 'talukName', width: 18 },
         { key: 'villageCode', width: 16 },
         { key: 'villageName', width: 28 },
         { key: 'totalSurveyNumbers', width: 22 },
@@ -3462,6 +3673,7 @@ async function exportReportExtractToExcel() {
       __repExtractState.villageSummaries.forEach((v, idx) => {
         const row = ws1.addRow([
           idx + 1,
+          v.talukName || '',
           v.villageCode,
           v.villageName,
           v.totalSurveyNumbers,
@@ -3472,10 +3684,11 @@ async function exportReportExtractToExcel() {
         row.alignment = { vertical: 'middle' };
         row.getCell(1).alignment = { horizontal: 'center' };
         row.getCell(2).alignment = { horizontal: 'center' };
-        row.getCell(4).alignment = { horizontal: 'right' };
+        row.getCell(3).alignment = { horizontal: 'center' };
         row.getCell(5).alignment = { horizontal: 'right' };
         row.getCell(6).alignment = { horizontal: 'right' };
         row.getCell(7).alignment = { horizontal: 'right' };
+        row.getCell(8).alignment = { horizontal: 'right' };
         if (idx % 2 === 1) {
           row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
         }
@@ -3487,33 +3700,34 @@ async function exportReportExtractToExcel() {
         'ஒட்டுமொத்த கூட்டுத்தொகை (GRAND TOTAL)',
         '',
         '',
+        '',
         __repExtractState.totals.totalSurveyNumbers,
         __repExtractState.totals.totalSubdivisions,
         __repExtractState.totals.totalExtentStr,
         __repExtractState.totals.totalTax
       ]);
-      ws1.mergeCells(`A${grandTotalRowIndex}:C${grandTotalRowIndex}`);
+      ws1.mergeCells(`A${grandTotalRowIndex}:D${grandTotalRowIndex}`);
       gRow.font = { bold: true, size: 11, color: { argb: 'FF92400E' } };
       gRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
       gRow.alignment = { vertical: 'middle' };
       gRow.getCell(1).alignment = { horizontal: 'center' };
-      gRow.getCell(4).alignment = { horizontal: 'right' };
       gRow.getCell(5).alignment = { horizontal: 'right' };
       gRow.getCell(6).alignment = { horizontal: 'right' };
       gRow.getCell(7).alignment = { horizontal: 'right' };
+      gRow.getCell(8).alignment = { horizontal: 'right' };
       gRow.height = 28;
 
       // ===== SHEET 2: Survey-Wise Subdivisions =====
       const ws2 = wb.addWorksheet('Survey-Wise Subdivisions');
-      ws2.mergeCells('A1:J1');
+      ws2.mergeCells('A1:K1');
       ws2.getCell('A1').value = 'தமிழ்நாடு அரசு - வருவாய் மற்றும் பேரிடர் மேலாண்மைத் துறை (TAMIL NILAM)';
       ws2.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
       ws2.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF312E81' } };
       ws2.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
       ws2.getRow(1).height = 30;
 
-      ws2.mergeCells('A2:J2');
-      ws2.getCell('A2').value = `Survey-Wise Subdivisions Breakdown - ${talukName} Taluk (${typeLabel.toUpperCase()})`;
+      ws2.mergeCells('A2:K2');
+      ws2.getCell('A2').value = `Survey-Wise Subdivisions Breakdown - ${talukDisplay} (${typeLabel.toUpperCase()})`;
       ws2.getCell('A2').font = { size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
       ws2.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4338CA' } };
       ws2.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
@@ -3521,6 +3735,7 @@ async function exportReportExtractToExcel() {
 
       ws2.getRow(4).values = [
         'வ.எண் (S.No)',
+        'வட்டம் (Taluk)',
         'கிராம எண் (Code)',
         'கிராமத்தின் பெயர் (Village)',
         'புல எண் (Survey No)',
@@ -3537,7 +3752,8 @@ async function exportReportExtractToExcel() {
       ws2.getRow(4).height = 26;
 
       ws2.columns = [
-        { key: 'sno', width: 9 },
+        { key: 'sno', width: 8 },
+        { key: 'talukName', width: 16 },
         { key: 'villageCode', width: 14 },
         { key: 'villageName', width: 25 },
         { key: 'surveyNo', width: 16 },
@@ -3552,6 +3768,7 @@ async function exportReportExtractToExcel() {
       __repExtractState.surveyBreakdowns.forEach((s, idx) => {
         const row = ws2.addRow([
           idx + 1,
+          s.talukName || '',
           s.villageCode,
           s.villageName,
           s.surveyNo,
@@ -3565,10 +3782,11 @@ async function exportReportExtractToExcel() {
         row.alignment = { vertical: 'middle' };
         row.getCell(1).alignment = { horizontal: 'center' };
         row.getCell(2).alignment = { horizontal: 'center' };
-        row.getCell(4).alignment = { horizontal: 'center' };
-        row.getCell(5).alignment = { horizontal: 'right' };
-        row.getCell(7).alignment = { horizontal: 'right' };
+        row.getCell(3).alignment = { horizontal: 'center' };
+        row.getCell(5).alignment = { horizontal: 'center' };
+        row.getCell(6).alignment = { horizontal: 'right' };
         row.getCell(8).alignment = { horizontal: 'right' };
+        row.getCell(9).alignment = { horizontal: 'right' };
         if (idx % 2 === 1) {
           row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F3FF' } };
         }
@@ -3579,6 +3797,7 @@ async function exportReportExtractToExcel() {
         const ws3 = wb.addWorksheet('Land Records');
         ws3.getRow(1).values = [
           'வ.எண் (S.No)',
+          'வட்டம் (Taluk)',
           'கிராமத்தின் பெயர் (Village)',
           'புல எண் (Survey No)',
           'உட்பிரிவு எண் (Subdiv No)',
@@ -3594,13 +3813,14 @@ async function exportReportExtractToExcel() {
         ws3.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
         ws3.getRow(1).height = 25;
         ws3.columns = [
-          { width: 9 }, { width: 25 }, { width: 14 }, { width: 14 },
+          { width: 8 }, { width: 16 }, { width: 25 }, { width: 14 }, { width: 14 },
           { width: 16 }, { width: 14 }, { width: 35 }, { width: 24 },
           { width: 12 }, { width: 12 }, { width: 14 }
         ];
         __repExtractState.rawLandRows.forEach((r, idx) => {
           ws3.addRow([
             idx + 1,
+            r.talukName || '',
             r.villageName,
             r.surveyNo,
             r.subdivNo,
@@ -3638,6 +3858,7 @@ async function exportReportExtractToExcel() {
     const wb = XLSX.utils.book_new();
     const ws1Data = __repExtractState.villageSummaries.map((v, i) => ({
       'S.No': i + 1,
+      'Taluk': v.talukName || '',
       'Village Code': v.villageCode,
       'Village Name': v.villageName,
       'Total Survey Numbers': v.totalSurveyNumbers,
@@ -3647,6 +3868,7 @@ async function exportReportExtractToExcel() {
     }));
     ws1Data.push({
       'S.No': 'TOTAL',
+      'Taluk': '',
       'Village Code': '',
       'Village Name': 'GRAND TOTAL',
       'Total Survey Numbers': __repExtractState.totals.totalSurveyNumbers,
@@ -3659,6 +3881,7 @@ async function exportReportExtractToExcel() {
 
     const ws2Data = __repExtractState.surveyBreakdowns.map((s, i) => ({
       'S.No': i + 1,
+      'Taluk': s.talukName || '',
       'Village Code': s.villageCode,
       'Village Name': s.villageName,
       'Survey No': s.surveyNo,

@@ -2072,10 +2072,12 @@ module.exports = async (req, res) => {
 
         return res.status(200).json({
           success: true,
-          districtName: data.DistrictName || 'Ranipet',
-          talukName: data.districtdet?.taluk || 'Nemili',
-          villageName: data.districtdet?.village || villageCode,
+          districtName: data.DistrictName || params.districtName || 'Ranipet',
+          talukName: data.districtdet?.taluk || params.talukName || talukCode,
+          talukCode: talukCode,
+          villageName: data.districtdet?.village || params.villageName || villageCode,
           villageCode: villageCode,
+          distCode: distCode,
           transType: transType,
           transTypeLabel: transType === 'N' ? 'Natham' : 'Rural',
           totalSurveyNumbers: surveySummary.length,
