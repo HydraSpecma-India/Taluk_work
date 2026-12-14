@@ -8,6 +8,9 @@
     },
     "api/chitta.js": {
       "maxDuration": 60
+    },
+    "api/edistrict.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

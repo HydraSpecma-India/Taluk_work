@@ -276,6 +276,7 @@ const ALL_MENUS = [
   { key: 'eservices', label: '🌐 e-Services (No OTP)' },
   { key: 'areg_pdf', label: '📑 A-Register Extract (PDF)' },
   { key: 'report_extract', label: '📊 Report Extract (Survey & Subdivisions)' },
+  { key: 'edistrict', label: '🏛️ TN e-District (CGM-101)' },
   { key: 'areg', label: '📝 A-Register Approval Suite' },
   { key: 'patta', label: '✏️ Patta Name & Size Correction' },
   { key: 'creds', label: '🔑 Tamil Nilam Credentials' },
@@ -342,11 +343,11 @@ async function onSignedIn(session){
     ME.can_update_creds = false;
     ME.site_access = 'both';
     ME.taluks = [];
-    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'areg', 'patta'];
+    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'edistrict', 'areg', 'patta'];
   }
   if(!Array.isArray(ME.taluks)) ME.taluks = (ME.taluks ? [ME.taluks] : []);
   if(!Array.isArray(ME.menu_access)){
-    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'areg', 'patta'];
+    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'edistrict', 'areg', 'patta'];
   }
   showGate(false);
   renderWhoAmI();
@@ -432,6 +433,7 @@ function switchTab(tabKey) {
   else if (tabKey === 'eservices') renderEservicesTab();
   else if (tabKey === 'areg_pdf') renderAregPdfTab();
   else if (tabKey === 'report_extract') renderReportExtractTab();
+  else if (tabKey === 'edistrict') renderEdistrictTab();
   else if (tabKey === 'areg') renderAregApprovalTab();
   else if (tabKey === 'patta') renderPattaCorrectionTab();
   else if (tabKey === 'creds') renderTnCredsTab();
@@ -3905,6 +3907,665 @@ window.initReportExtractDropdowns = initReportExtractDropdowns;
 window.executeBatchExtractAllVillages = executeBatchExtractAllVillages;
 window.executeSingleVillageExtract = executeSingleVillageExtract;
 window.exportReportExtractToExcel = exportReportExtractToExcel;
+
+/* ---------- TN e-District Department Portal (CGM-101 Clay/Silt Removal) ---------- */
+let __edistState = {
+  fromDateISO: '',
+  toDateISO: '',
+  username: 'rpt_mahalakshmi',
+  password: 'Lakshmi@123',
+  officialName: 'Mahalakshmi E',
+  isRunning: false,
+  abortController: null,
+  filterText: '',
+  records: [] // merged list + view application details
+};
+
+function edistInitDefaultDates() {
+  const now = new Date();
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+  const toISO = d => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  if (!__edistState.fromDateISO) __edistState.fromDateISO = toISO(sixMonthsAgo);
+  if (!__edistState.toDateISO) __edistState.toDateISO = toISO(now);
+}
+
+function isoToDDMMYYYY(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return (y && m && d) ? `${d}/${m}/${y}` : iso;
+}
+
+function renderEdistrictTab() {
+  const box = document.getElementById('usersBody');
+  if (!box) return;
+
+  edistInitDefaultDates();
+
+  box.innerHTML = `
+    <div style="max-width: 1300px; margin: 10px auto 40px; display: flex; flex-direction: column; gap: 20px;">
+      
+      <!-- TN e-District Header Banner -->
+      <div style="background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 50%, #0ea5e9 100%); color: #fff; border-radius: 14px; padding: 20px 24px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; text-align: center;">
+          <div style="background: #fff; border-radius: 50%; padding: 4px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
+            <img src="/logo.jpg" alt="TN Govt Emblem" style="height: 54px; width: 54px; object-fit: contain; border-radius: 50%;">
+          </div>
+          <div>
+            <h2 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.4px; color: #fff;">Government of Tamil Nadu — e-District Department Portal</h2>
+            <div style="font-size: 14px; font-weight: 600; opacity: 0.95; margin-top: 2px;">CGM-101: Permission for the Removal of CLAY / SILT from TANK</div>
+            <div style="font-size: 11.5px; opacity: 0.85; margin-top: 2px; letter-spacing: 0.3px;">Pending Applications &amp; Applicant / Tank Details Extractor (https://tnedistrict.tn.gov.in/tneda/)</div>
+          </div>
+        </div>
+        
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-size: 12.5px;">
+          <span id="edistBannerUser" style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+            <span>👤</span> Department Login: ${esc(__edistState.username)} (${esc(__edistState.officialName)})
+          </span>
+          <span style="font-weight: 600; opacity: 0.95;">Service: CGM-101 (Clay / Silt Removal)</span>
+          <span style="opacity: 0.9; font-weight: 500;">Date: ${new Date().toLocaleDateString('en-GB')}</span>
+        </div>
+      </div>
+
+      <!-- Controls Card -->
+      <div style="background: var(--surface-2); border-radius: 14px; border: 1px solid var(--line-2); padding: 22px 24px; box-shadow: var(--shadow);">
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; border-bottom: 1px solid var(--line-2); padding-bottom: 12px;">
+          <div>
+            <h3 style="margin: 0 0 4px; font-size: 18px; font-weight: 800; color: #0284c7; display: flex; align-items: center; gap: 8px;">
+              <span>🏛️</span> CGM-101 Pending Applications Extractor
+            </h3>
+            <p style="margin: 0; font-size: 12.5px; color: var(--muted);">
+              Logs into TN e-District, filters Pending CGM-101 applications (last 6 months by default), opens View Application for each, and exports Name, Father Name, Combined Address, Mobile, Revenue Village (Land) &amp; Tank Details to Excel.
+            </p>
+          </div>
+          <span style="font-size: 11px; background: rgba(2,132,199,0.15); color: #0284c7; border: 1px solid rgba(2,132,199,0.3); padding: 4px 10px; border-radius: 12px; font-weight: 700;">
+            ✓ Auto Session &amp; View Application Sync
+          </span>
+        </div>
+
+        <!-- Filter Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+          
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
+              From Date <span style="color:#ef4444">*</span> (Last 6 Months)
+            </label>
+            <input type="date" id="edistFromDate" value="${esc(__edistState.fromDateISO)}" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;">
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
+              To Date <span style="color:#ef4444">*</span>
+            </label>
+            <input type="date" id="edistToDate" value="${esc(__edistState.toDateISO)}" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;">
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
+              Department User Name
+            </label>
+            <input type="text" id="edistUsername" value="${esc(__edistState.username)}" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;">
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 700; font-size: 13px; color: var(--ink);">
+              Password
+            </label>
+            <input type="password" id="edistPassword" value="${esc(__edistState.password)}" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600;">
+          </div>
+
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line-2); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="primary" id="edistOneClickExportBtn" style="padding: 11px 22px; font-size: 13.5px; font-weight: 800; border-radius: 8px; background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #fff; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);">
+              <span>📥</span> One-Click Extract &amp; Export Excel (All Pending)
+            </button>
+
+            <button type="button" class="primary" id="edistFetchViewBtn" style="padding: 11px 20px; font-size: 13.5px; font-weight: 700; border-radius: 8px; background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%); color: #fff; border: none; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 3px 10px rgba(2, 132, 199, 0.3);">
+              <span>⚡</span> Fetch &amp; View Details
+            </button>
+
+            <button type="button" class="ghost" id="edistExportExcelBtn" disabled style="padding: 10px 16px; font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--line-2); cursor: not-allowed; display: flex; align-items: center; gap: 6px; opacity: 0.5;">
+              <span>📄</span> Export Current Table
+            </button>
+          </div>
+
+          <button type="button" class="ghost" id="edistResetBtn" style="padding: 10px 16px; font-size: 12.5px; font-weight: 600; border-radius: 8px; border: 1px solid var(--line-2); cursor: pointer; color: var(--muted);">
+            🔄 Reset
+          </button>
+        </div>
+
+        <!-- Progress Card -->
+        <div id="edistProgressCard" style="display: none; margin-top: 18px; padding: 14px 16px; border-radius: 10px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; color: #0284c7;">
+            <span id="edistProgressText">Connecting to TN e-District...</span>
+            <span id="edistProgressPercent">0%</span>
+          </div>
+          <div style="height: 10px; width: 100%; background: var(--line-2); border-radius: 6px; overflow: hidden;">
+            <div id="edistProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #10b981); transition: width 0.25s ease;"></div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--muted);">
+            <span id="edistProgressSub">Please wait...</span>
+            <button type="button" id="edistCancelBtn" style="background: none; border: none; color: #ef4444; font-weight: 700; cursor: pointer; font-size: 11.5px; padding: 0;">❌ Cancel</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- KPI Cards -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+        <div style="background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line-2); padding: 16px 18px; box-shadow: var(--shadow);">
+          <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase;">📋 Pending CGM-101</div>
+          <div id="edistKpiTotal" style="font-size: 26px; font-weight: 900; color: #0284c7; margin-top: 6px;">0</div>
+          <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">Total applications in date range</div>
+        </div>
+
+        <div style="background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line-2); padding: 16px 18px; box-shadow: var(--shadow);">
+          <div style="font-size: 12px; font-weight: 700; color: #059669; text-transform: uppercase;">✓ Details Extracted</div>
+          <div id="edistKpiExtracted" style="font-size: 26px; font-weight: 900; color: #059669; margin-top: 6px;">0</div>
+          <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">Applicant &amp; tank details loaded</div>
+        </div>
+
+        <div style="background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line-2); padding: 16px 18px; box-shadow: var(--shadow);">
+          <div style="font-size: 12px; font-weight: 700; color: #7c3aed; text-transform: uppercase;">🏞️ Unique Tanks</div>
+          <div id="edistKpiTanks" style="font-size: 26px; font-weight: 900; color: #7c3aed; margin-top: 6px;">0</div>
+          <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">Distinct tanks / reservoirs</div>
+        </div>
+
+        <div style="background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line-2); padding: 16px 18px; box-shadow: var(--shadow);">
+          <div style="font-size: 12px; font-weight: 700; color: #d97706; text-transform: uppercase;">⛏️ Total Silt Requested</div>
+          <div id="edistKpiQty" style="font-size: 24px; font-weight: 900; color: #d97706; margin-top: 6px;">0</div>
+          <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">Total requested quantity</div>
+        </div>
+      </div>
+
+      <!-- Table Card -->
+      <div style="background: var(--surface-2); border-radius: 14px; border: 1px solid var(--line-2); padding: 20px 22px; box-shadow: var(--shadow);">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <b style="font-size: 15px; color: var(--ink);">📑 Pending CGM-101 Applications &amp; Extracted Details</b>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <input type="text" id="edistSearchInput" placeholder="🔍 Filter by App No, Name, Mobile, Village, Tank..." style="padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 12.5px; min-width: 280px;">
+            <span id="edistRowCountBadge" style="font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--surface); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line-2);">0 rows</span>
+          </div>
+        </div>
+
+        <div id="edistTableWrap" style="overflow-x: auto; max-height: 650px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface);">
+          <div style="padding: 48px 20px; text-align: center; color: var(--muted);">
+            <div style="font-size: 40px; margin-bottom: 8px;">🏛️</div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--ink);">No TN e-District Data Loaded Yet</div>
+            <p style="font-size: 12.5px; max-width: 520px; margin: 6px auto 0;">
+              Click <b>"One-Click Extract &amp; Export Excel (All Pending)"</b> to log in to TN e-District, fetch all pending <b>CGM-101</b> applications from the last 6 months, extract every applicant's details, and download the Excel file.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  `;
+
+  initEdistrictEvents();
+}
+
+function initEdistrictEvents() {
+  const fromInp = document.getElementById('edistFromDate');
+  const toInp = document.getElementById('edistToDate');
+  const userInp = document.getElementById('edistUsername');
+  const passInp = document.getElementById('edistPassword');
+
+  const oneClickBtn = document.getElementById('edistOneClickExportBtn');
+  const fetchViewBtn = document.getElementById('edistFetchViewBtn');
+  const exportBtn = document.getElementById('edistExportExcelBtn');
+  const resetBtn = document.getElementById('edistResetBtn');
+  const cancelBtn = document.getElementById('edistCancelBtn');
+  const searchInp = document.getElementById('edistSearchInput');
+
+  fromInp?.addEventListener('change', () => { __edistState.fromDateISO = fromInp.value; });
+  toInp?.addEventListener('change', () => { __edistState.toDateISO = toInp.value; });
+  userInp?.addEventListener('input', () => { __edistState.username = userInp.value.trim(); });
+  passInp?.addEventListener('input', () => { __edistState.password = passInp.value; });
+
+  oneClickBtn?.addEventListener('click', () => executeEdistExtraction(true));
+  fetchViewBtn?.addEventListener('click', () => executeEdistExtraction(false));
+  exportBtn?.addEventListener('click', () => exportEdistToExcel());
+
+  resetBtn?.addEventListener('click', () => {
+    if (__edistState.abortController) __edistState.abortController.abort();
+    __edistState.isRunning = false;
+    __edistState.records = [];
+    showEdistProgress(false);
+    updateEdistKpis();
+    renderEdistTable();
+    if (exportBtn) { exportBtn.disabled = true; exportBtn.style.opacity = '0.5'; exportBtn.style.cursor = 'not-allowed'; }
+    toast('Reset', 'TN e-District extractor reset.', 'info');
+  });
+
+  cancelBtn?.addEventListener('click', () => {
+    if (__edistState.abortController) {
+      __edistState.abortController.abort();
+      __edistState.isRunning = false;
+      showEdistProgress(false);
+      toast('Cancelled', 'Extraction stopped.', 'warn');
+    }
+  });
+
+  searchInp?.addEventListener('input', (e) => {
+    __edistState.filterText = (e.target.value || '').trim().toLowerCase();
+    renderEdistTable();
+  });
+
+  if (__edistState.records.length > 0) {
+    updateEdistKpis();
+    renderEdistTable();
+    if (exportBtn) { exportBtn.disabled = false; exportBtn.style.opacity = '1'; exportBtn.style.cursor = 'pointer'; }
+  }
+}
+
+function showEdistProgress(show) {
+  const card = document.getElementById('edistProgressCard');
+  if (card) card.style.display = show ? 'block' : 'none';
+}
+
+function updateEdistProgress(cur, total, text, sub = '') {
+  const bar = document.getElementById('edistProgressBar');
+  const pctEl = document.getElementById('edistProgressPercent');
+  const textEl = document.getElementById('edistProgressText');
+  const subEl = document.getElementById('edistProgressSub');
+
+  const pct = total > 0 ? Math.min(100, Math.round((cur / total) * 100)) : 0;
+  if (bar) bar.style.width = pct + '%';
+  if (pctEl) pctEl.textContent = pct + '%';
+  if (textEl && text) textEl.textContent = text;
+  if (subEl && sub) subEl.textContent = sub;
+}
+
+function updateEdistKpis() {
+  const list = __edistState.records || [];
+  const totalEl = document.getElementById('edistKpiTotal');
+  const extEl = document.getElementById('edistKpiExtracted');
+  const tankEl = document.getElementById('edistKpiTanks');
+  const qtyEl = document.getElementById('edistKpiQty');
+
+  const extracted = list.filter(r => r.detailsLoaded).length;
+  const tankSet = new Set(list.map(r => (r.tankName || '').trim()).filter(Boolean));
+  const totalQty = list.reduce((sum, r) => sum + (parseFloat(r.reqQuantity) || 0), 0);
+
+  if (totalEl) totalEl.textContent = list.length.toLocaleString('en-IN');
+  if (extEl) extEl.textContent = extracted.toLocaleString('en-IN');
+  if (tankEl) tankEl.textContent = tankSet.size.toLocaleString('en-IN');
+  if (qtyEl) qtyEl.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+}
+
+async function executeEdistExtraction(autoExportExcel = false) {
+  if (__edistState.isRunning) {
+    toast('In Progress', 'Extraction is already running...', 'info');
+    return;
+  }
+
+  const fromDate = isoToDDMMYYYY(document.getElementById('edistFromDate')?.value || __edistState.fromDateISO);
+  const toDate = isoToDDMMYYYY(document.getElementById('edistToDate')?.value || __edistState.toDateISO);
+  const username = document.getElementById('edistUsername')?.value?.trim() || __edistState.username || 'rpt_mahalakshmi';
+  const password = document.getElementById('edistPassword')?.value || __edistState.password || 'Lakshmi@123';
+
+  __edistState.isRunning = true;
+  __edistState.abortController = new AbortController();
+  __edistState.records = [];
+
+  showEdistProgress(true);
+  updateEdistProgress(5, 100, 'Logging in to TN e-District & filtering CGM-101...', `Date range: ${fromDate} to ${toDate}`);
+  updateEdistKpis();
+  renderEdistTable();
+
+  try {
+    // Step 1: Login and fetch pending CGM-101 list
+    const listRes = await fetch('/api/edistrict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: __edistState.abortController.signal,
+      body: JSON.stringify({
+        action: 'list',
+        username,
+        password,
+        fromDate,
+        toDate
+      })
+    });
+
+    const listData = await listRes.json();
+    if (!listData.success) {
+      throw new Error(listData.error || 'Failed to fetch CGM-101 list from TN e-District');
+    }
+
+    if (listData.officialName) {
+      __edistState.officialName = listData.officialName;
+      const bUser = document.getElementById('edistBannerUser');
+      if (bUser) bUser.innerHTML = `<span>👤</span> Department Login: ${esc(username)} (${esc(listData.officialName)})`;
+    }
+
+    const apps = listData.applications || [];
+    if (apps.length === 0) {
+      __edistState.isRunning = false;
+      showEdistProgress(false);
+      toast('No Applications', `No pending CGM-101 applications found between ${fromDate} and ${toDate}.`, 'warn');
+      return;
+    }
+
+    __edistState.records = apps.map(a => ({
+      ...a,
+      name: a.applicantName,
+      fatherName: '',
+      address: '',
+      mobile: '',
+      revenueVillageLand: '',
+      tankVillage: '',
+      tankName: '',
+      tankDetails: '',
+      tankSurveyNo: '',
+      totalLandHectre: '',
+      reqQuantity: '',
+      detailsLoaded: false
+    }));
+
+    updateEdistKpis();
+    renderEdistTable();
+
+    // Step 2: Fetch View Application details in batches of 5 (reusing session cookies)
+    const sessionCookies = listData.cookies || '';
+    const batchSize = 5;
+    let completed = 0;
+
+    for (let i = 0; i < apps.length; i += batchSize) {
+      if (__edistState.abortController?.signal?.aborted) break;
+      const chunk = apps.slice(i, i + batchSize);
+      const chunkNos = chunk.map(c => c.appNo);
+
+      updateEdistProgress(
+        completed,
+        apps.length,
+        `Extracting View Application details (${completed}/${apps.length})...`,
+        `Fetching: ${chunkNos.join(', ')}`
+      );
+
+      const detRes = await fetch('/api/edistrict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: __edistState.abortController.signal,
+        body: JSON.stringify({
+          action: 'details',
+          cookies: sessionCookies,
+          username,
+          password,
+          appNos: chunkNos
+        })
+      });
+
+      const detData = await detRes.json();
+      if (detData.success && Array.isArray(detData.details)) {
+        detData.details.forEach(d => {
+          const rec = __edistState.records.find(r => r.appNo === d.appNo);
+          if (rec) {
+            Object.assign(rec, d, { detailsLoaded: true });
+          }
+        });
+      }
+
+      completed += chunk.length;
+      updateEdistProgress(completed, apps.length, `Extracted ${completed}/${apps.length} applications...`, 'Updating table...');
+      updateEdistKpis();
+      renderEdistTable();
+    }
+
+    const exportBtn = document.getElementById('edistExportExcelBtn');
+    if (exportBtn) {
+      exportBtn.disabled = false;
+      exportBtn.style.opacity = '1';
+      exportBtn.style.cursor = 'pointer';
+    }
+
+    toast('Extraction Complete', `Extracted ${__edistState.records.length} CGM-101 pending applications.`, 'success');
+
+    if (autoExportExcel) {
+      await exportEdistToExcel();
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      toast('Error', err.message || 'Failed to extract TN e-District data', 'err');
+    }
+  } finally {
+    __edistState.isRunning = false;
+    showEdistProgress(false);
+  }
+}
+
+function renderEdistTable() {
+  const wrap = document.getElementById('edistTableWrap');
+  const badge = document.getElementById('edistRowCountBadge');
+  if (!wrap) return;
+
+  const q = (__edistState.filterText || '').trim().toLowerCase();
+  let list = __edistState.records || [];
+  if (q) {
+    list = list.filter(r =>
+      (r.appNo && r.appNo.toLowerCase().includes(q)) ||
+      (r.name && r.name.toLowerCase().includes(q)) ||
+      (r.fatherName && r.fatherName.toLowerCase().includes(q)) ||
+      (r.address && r.address.toLowerCase().includes(q)) ||
+      (r.mobile && r.mobile.toLowerCase().includes(q)) ||
+      (r.revenueVillageLand && r.revenueVillageLand.toLowerCase().includes(q)) ||
+      (r.tankDetails && r.tankDetails.toLowerCase().includes(q)) ||
+      (r.tankName && r.tankName.toLowerCase().includes(q))
+    );
+  }
+
+  if (badge) badge.textContent = `${list.length} rows`;
+
+  if (list.length === 0) {
+    wrap.innerHTML = `
+      <div style="padding: 40px 20px; text-align: center; color: var(--muted);">
+        <div style="font-size: 32px; margin-bottom: 6px;">🏛️</div>
+        <div style="font-size: 14px; font-weight: 700; color: var(--ink);">No Applications Found</div>
+        <p style="font-size: 12px; margin-top: 4px;">Click "One-Click Extract &amp; Export Excel" or "Fetch &amp; View Details" above.</p>
+      </div>
+    `;
+    return;
+  }
+
+  let h = `
+    <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px;">
+      <thead>
+        <tr style="background: var(--surface-2); border-bottom: 2px solid var(--line-2); color: var(--ink);">
+          <th style="padding: 10px 10px; width: 40px; text-align: center;">#</th>
+          <th style="padding: 10px 10px; min-width: 140px;">Application No</th>
+          <th style="padding: 10px 10px; min-width: 95px;">Date</th>
+          <th style="padding: 10px 10px; min-width: 140px;">Name</th>
+          <th style="padding: 10px 10px; min-width: 140px;">Father / Husband Name</th>
+          <th style="padding: 10px 10px; min-width: 220px;">Address (Combined)</th>
+          <th style="padding: 10px 10px; min-width: 105px;">Mobile No</th>
+          <th style="padding: 10px 10px; min-width: 170px;">Revenue Village (Land Details)</th>
+          <th style="padding: 10px 10px; min-width: 210px;">Tank Details (Village / Name of Tank / Reservoir)</th>
+          <th style="padding: 10px 10px; min-width: 95px; text-align: right;">Silt Qty</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  list.forEach((r, idx) => {
+    h += `
+      <tr style="border-bottom: 1px solid var(--line-2); background: ${idx % 2 === 1 ? 'rgba(0,0,0,0.02)' : 'transparent'};">
+        <td style="padding: 9px 10px; text-align: center; color: var(--muted); font-weight: 600;">${idx + 1}</td>
+        <td style="padding: 9px 10px; font-weight: 800; color: #0284c7;">${esc(r.appNo)}</td>
+        <td style="padding: 9px 10px; font-size: 11.5px; color: var(--muted);">${esc(r.dateOfApplication)}</td>
+        <td style="padding: 9px 10px; font-weight: 700;">${esc(r.name || r.applicantName)}</td>
+        <td style="padding: 9px 10px;">${r.detailsLoaded ? esc(r.fatherName || '-') : '<span style="opacity:0.5">⏳</span>'}</td>
+        <td style="padding: 9px 10px; font-size: 12px;">${r.detailsLoaded ? esc(r.address || '-') : '<span style="opacity:0.5">⏳</span>'}</td>
+        <td style="padding: 9px 10px; font-weight: 700; color: #059669;">${r.detailsLoaded ? esc(r.mobile || '-') : '<span style="opacity:0.5">⏳</span>'}</td>
+        <td style="padding: 9px 10px; font-weight: 600;">${r.detailsLoaded ? esc(r.revenueVillageLand || '-') : '<span style="opacity:0.5">⏳</span>'}</td>
+        <td style="padding: 9px 10px; font-weight: 600; color: #7c3aed;">${r.detailsLoaded ? esc(r.tankDetails || '-') : '<span style="opacity:0.5">⏳</span>'}</td>
+        <td style="padding: 9px 10px; text-align: right; font-weight: 700;">${r.detailsLoaded ? esc(r.reqQuantity || '-') : '-'}</td>
+      </tr>
+    `;
+  });
+
+  h += `</tbody></table>`;
+  wrap.innerHTML = h;
+}
+
+async function exportEdistToExcel() {
+  const list = __edistState.records || [];
+  if (!list.length) {
+    toast('No Data', 'Please extract CGM-101 applications first.', 'warn');
+    return;
+  }
+
+  const fromDate = isoToDDMMYYYY(document.getElementById('edistFromDate')?.value || __edistState.fromDateISO);
+  const toDate = isoToDDMMYYYY(document.getElementById('edistToDate')?.value || __edistState.toDateISO);
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const filename = `TN_eDistrict_CGM101_Pending_Details_${dateStr}.xlsx`;
+
+  if (typeof ExcelJS !== 'undefined') {
+    try {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Tamil Nilam & e-District Suite';
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet('CGM-101 Pending Details');
+
+      ws.mergeCells('A1:N1');
+      ws.getCell('A1').value = 'GOVERNMENT OF TAMIL NADU — e-DISTRICT DEPARTMENT PORTAL';
+      ws.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0C4A6E' } };
+      ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(1).height = 30;
+
+      ws.mergeCells('A2:N2');
+      ws.getCell('A2').value = `CGM-101: Permission for Removal of Clay/Silt from Tank — Pending Applications (${fromDate} to ${toDate})`;
+      ws.getCell('A2').font = { size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } };
+      ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(2).height = 24;
+
+      ws.mergeCells('A3:N3');
+      ws.getCell('A3').value = `User: ${__edistState.username} (${__edistState.officialName}) | Total Pending: ${list.length} | Generated: ${new Date().toLocaleString('en-GB')}`;
+      ws.getCell('A3').font = { size: 10, italic: true, color: { argb: 'FF475569' } };
+      ws.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(3).height = 20;
+
+      ws.getRow(5).values = [
+        'S.No',
+        'Application No',
+        'Date of Application',
+        'Name',
+        'Father / Husband Name',
+        'Relationship',
+        'Address (Combined)',
+        'Mobile Number',
+        'Revenue Village (Land Details)',
+        'Tank Village',
+        'Name of Tank / Reservoir',
+        'Tank Details (Village / Tank)',
+        'Tank Survey No',
+        'Qty Required'
+      ];
+      ws.getRow(5).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      ws.getRow(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      ws.getRow(5).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      ws.getRow(5).height = 28;
+
+      ws.columns = [
+        { width: 7 },
+        { width: 20 },
+        { width: 15 },
+        { width: 22 },
+        { width: 22 },
+        { width: 13 },
+        { width: 42 },
+        { width: 15 },
+        { width: 28 },
+        { width: 28 },
+        { width: 28 },
+        { width: 42 },
+        { width: 16 },
+        { width: 13 }
+      ];
+
+      list.forEach((r, idx) => {
+        const row = ws.addRow([
+          idx + 1,
+          r.appNo,
+          r.dateOfApplication,
+          r.name || r.applicantName,
+          r.fatherName || '',
+          r.relationship || '',
+          r.address || '',
+          r.mobile || '',
+          r.revenueVillageLand || '',
+          r.tankVillage || '',
+          r.tankName || '',
+          r.tankDetails || '',
+          r.tankSurveyNo || '',
+          r.reqQuantity || ''
+        ]);
+        row.alignment = { vertical: 'middle', wrapText: true };
+        row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+        row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
+        row.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+        row.getCell(14).alignment = { horizontal: 'right', vertical: 'middle' };
+        if (idx % 2 === 1) {
+          row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0F9FF' } };
+        }
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+
+      toast('Excel Downloaded', `Successfully downloaded ${filename}`, 'success');
+      return;
+    } catch (e) {
+      console.warn('ExcelJS failed for e-District export, falling back to XLSX:', e);
+    }
+  }
+
+  if (typeof XLSX !== 'undefined') {
+    const wsData = list.map((r, i) => ({
+      'S.No': i + 1,
+      'Application No': r.appNo,
+      'Date of Application': r.dateOfApplication,
+      'Name': r.name || r.applicantName,
+      'Father / Husband Name': r.fatherName || '',
+      'Relationship': r.relationship || '',
+      'Address (Combined)': r.address || '',
+      'Mobile Number': r.mobile || '',
+      'Revenue Village (Land Details)': r.revenueVillageLand || '',
+      'Tank Village': r.tankVillage || '',
+      'Name of Tank / Reservoir': r.tankName || '',
+      'Tank Details (Village / Tank)': r.tankDetails || '',
+      'Tank Survey No': r.tankSurveyNo || '',
+      'Qty Required': r.reqQuantity || ''
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb, ws, 'CGM-101 Pending');
+    XLSX.writeFile(wb, filename);
+    toast('Excel Downloaded', `Downloaded ${filename}`, 'success');
+  }
+}
+
+window.renderEdistrictTab = renderEdistrictTab;
+window.executeEdistExtraction = executeEdistExtraction;
+window.exportEdistToExcel = exportEdistToExcel;
 
 
 /* ---------- e-Services Portal (Without OTP - Official Format) ---------- */
