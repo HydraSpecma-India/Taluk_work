@@ -276,7 +276,6 @@ const ALL_MENUS = [
   { key: 'eservices', label: '🌐 e-Services (No OTP)' },
   { key: 'areg_pdf', label: '📑 A-Register Extract (PDF)' },
   { key: 'report_extract', label: '📊 Report Extract (Survey & Subdivisions)' },
-  { key: 'edistrict', label: '🏛️ TN e-District (CGM-101)' },
   { key: 'areg', label: '📝 A-Register Approval Suite' },
   { key: 'patta', label: '✏️ Patta Name & Size Correction' },
   { key: 'creds', label: '🔑 Tamil Nilam Credentials' },
@@ -286,6 +285,7 @@ const ALL_MENUS = [
 
 function hasMenu(k){
   if(!ME || ME.role === 'admin') return true;
+  if(k === 'edistrict') return false;
   if(k === 'creds') return ME.can_view_creds === true;
   return Array.isArray(ME.menu_access) && ME.menu_access.includes(k);
 }
@@ -343,11 +343,11 @@ async function onSignedIn(session){
     ME.can_update_creds = false;
     ME.site_access = 'both';
     ME.taluks = [];
-    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'edistrict', 'areg', 'patta'];
+    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'areg', 'patta'];
   }
   if(!Array.isArray(ME.taluks)) ME.taluks = (ME.taluks ? [ME.taluks] : []);
   if(!Array.isArray(ME.menu_access)){
-    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'edistrict', 'areg', 'patta'];
+    ME.menu_access = ['chitta', 'eservices', 'areg_pdf', 'report_extract', 'areg', 'patta'];
   }
   showGate(false);
   renderWhoAmI();
@@ -368,6 +368,8 @@ function renderWhoAmI(){
   if(signOutBtn) signOutBtn.style.display = 'inline-flex';
   const acctBtn = document.getElementById('acctBtn');
   if(acctBtn) acctBtn.style.display = 'inline-flex';
+  const edistTabBtn = document.querySelector('.nav-tab[data-tab="edistrict"]');
+  if(edistTabBtn) edistTabBtn.style.display = isAdmin ? '' : 'none';
 }
 
 function openAcct(){
@@ -412,6 +414,10 @@ async function changePassword(){
 function switchTab(tabKey) {
   const isAdmin = !CLOUD_ON || (ME && ME.role === 'admin');
   const isPrivileged = isAdmin || isSuperUser();
+  if(tabKey === 'edistrict' && !isAdmin){
+    toast('Admin only', 'TN e-District (CGM-101) is restricted to administrators only.', 'warn');
+    return;
+  }
   if(tabKey === 'users' && !isPrivileged){
     toast('Admin only', 'Only administrators can manage user accounts.', 'warn');
     return;
@@ -3943,6 +3949,11 @@ function isoToDDMMYYYY(iso) {
 function renderEdistrictTab() {
   const box = document.getElementById('usersBody');
   if (!box) return;
+  const isAdmin = !CLOUD_ON || (ME && ME.role === 'admin');
+  if (!isAdmin) {
+    box.innerHTML = '<div class="miss"><b>Admin Only</b><p>TN e-District (CGM-101) is restricted to administrators only.</p></div>';
+    return;
+  }
 
   edistInitDefaultDates();
 
