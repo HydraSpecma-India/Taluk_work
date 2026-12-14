@@ -3646,7 +3646,7 @@ async function exportReportExtractToExcel() {
 
       ws1.mergeCells('A3:H3');
       const talukDisplay = isAllTaluks ? 'அனைத்து வட்டங்கள் (All Taluks)' : talukName;
-      ws1.getCell('A3').value = `மாவட்டம்: ${distName} | வட்டம்: ${talukDisplay} | வகை: ${typeLabel} | User: Tahsildar (rpt_mahalakshmi) | தேதி: ${new Date().toLocaleDateString('en-GB')}`;
+      ws1.getCell('A3').value = `மாவட்டம்: ${distName} | வட்டம்: ${talukDisplay} | வகை: ${typeLabel} | தேதி: ${new Date().toLocaleDateString('en-GB')}`;
       ws1.getCell('A3').font = { size: 10, italic: true, color: { argb: 'FF475569' } };
       ws1.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
       ws1.getRow(3).height = 20;
@@ -4462,7 +4462,7 @@ async function exportEdistToExcel() {
       ws.getRow(2).height = 24;
 
       ws.mergeCells('A3:N3');
-      ws.getCell('A3').value = `User: ${__edistState.username} (${__edistState.officialName}) | Total Pending: ${list.length} | Generated: ${new Date().toLocaleString('en-GB')}`;
+      ws.getCell('A3').value = `Total Pending: ${list.length} | Generated: ${new Date().toLocaleString('en-GB')}`;
       ws.getCell('A3').font = { size: 10, italic: true, color: { argb: 'FF475569' } };
       ws.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
       ws.getRow(3).height = 20;
